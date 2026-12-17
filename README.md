@@ -1,61 +1,28 @@
 # phuong.ai
 
-Monorepo của **phuong.ai**: Portfolio + Blog công khai, **Studio** (viết và quản lý bài) và **API**.
-Kế hoạch gốc: [`PLAN.md`](PLAN.md). Quyết định thiết kế/kỹ thuật: [`DECISIONS.md`](DECISIONS.md). Triển khai: [`docs/DEPLOY.md`](docs/DEPLOY.md).
+Website cá nhân của **Ly Nhat Phuong** (AI Engineer): trang Portfolio, Blog công khai và **Studio** để viết và quản lý bài, cùng một **API** phía sau.
 
-| Thư mục             | Nội dung                                                                    | Cổng dev |
-| ------------------- | --------------------------------------------------------------------------- | -------- |
-| `apps/web`          | Next.js 15: Portfolio `/`, Blog `/blog`, `/blog/[slug]`, RSS, sitemap, OG   | 3000     |
-| `apps/studio`       | Next.js 15 + Auth.js: đăng nhập, quản lý bài, Editor (Tiptap, lưu Markdown) | 3001     |
-| `services/api`      | FastAPI + SQLAlchemy + Alembic + Postgres: API public và admin              | 8000     |
-| `packages/ui`       | Design tokens, Tailwind preset, component dùng chung                        | —        |
-| `packages/markdown` | Render Markdown → HTML an toàn (sanitize, Shiki) dùng chung web và Studio   | —        |
-| `packages/config`   | `tsconfig` cơ sở                                                            | —        |
-| `e2e`               | Playwright: đăng nhập → tạo bài → publish → thấy ở `/blog` → unpublish → ẩn | —        |
+## Giới thiệu project
 
-## Chạy cục bộ
+- **Portfolio** (`/`): giới thiệu, kinh nghiệm, dự án, kỹ năng, bài viết mới và liên hệ; có nút tải CV.
+- **Blog** (`/blog`, `/blog/[slug]`): danh sách bài có lọc theo chủ đề và tìm kiếm, trang bài có mục lục, đếm lượt xem, RSS, sitemap và ảnh OG.
+- **Studio**: đăng nhập, danh sách bài (lọc, tìm, sắp xếp, nhân bản, huỷ publish, xoá), trình soạn thảo Tiptap lưu Markdown với tự lưu, slash menu, upload ảnh bìa và ảnh trong bài, lên lịch đăng.
+- **API**: endpoint công khai cho blog và endpoint admin cho Studio.
 
-Cần: Node ≥ 22, pnpm (`npm i -g pnpm`), Docker (cho Postgres), Python 3.12 (khuyến nghị [`uv`](https://docs.astral.sh/uv/)).
+### Cấu trúc thư mục
 
-```bash
-pnpm install
+| Thư mục             | Nội dung                                                                     | Cổng dev |
+| ------------------- | ---------------------------------------------------------------------------- | -------- |
+| `apps/web`          | Next.js: Portfolio, Blog, RSS, sitemap, OG image                             | 3000     |
+| `apps/studio`       | Next.js + Auth.js: đăng nhập, quản lý bài, Editor                            | 3001     |
+| `services/api`      | FastAPI + SQLAlchemy + Alembic + Postgres: API public và admin               | 8000     |
+| `packages/ui`       | Design tokens, Tailwind preset, font, component dùng chung                   | —        |
+| `packages/markdown` | Render Markdown → HTML an toàn (sanitize, tô màu code) dùng chung web/Studio | —        |
+| `packages/config`   | `tsconfig` cơ sở                                                             | —        |
+| `e2e`               | Kiểm thử Playwright toàn luồng                                               | —        |
+| `docs`, `scripts`   | Hướng dẫn triển khai, script verify và backup                                | —        |
 
-# Postgres (cổng 5434 trên host, tránh đụng Postgres cài sẵn ở 5432/5433)
-docker compose up -d postgres
-
-# API
-cd services/api
-uv venv --python 3.12 && uv pip install -e ".[dev]"      # hoặc python -m venv .venv && pip install -e ".[dev]"
-cp .env.example .env                                      # điền ADMIN_API_TOKEN, REVALIDATE_SECRET
-.venv/Scripts/python -m alembic upgrade head              # Linux/macOS: .venv/bin/python
-.venv/Scripts/python -m app.seed                          # bài mẫu (xoá được: --remove)
-cd ../..
-
-# Web + Studio: tạo .env.local từ .env.example ở mỗi app
-cp apps/web/.env.example apps/web/.env.local
-cp apps/studio/.env.example apps/studio/.env.local
-pnpm --filter studio hash-password "mật-khẩu-12-ký-tự-trở-lên"   # dán dòng in ra vào apps/studio/.env.local
-
-pnpm dev                                                  # web :3000, studio :3001 (API: chạy riêng, xem services/api/README.md)
-```
-
-`ADMIN_API_TOKEN` (API ↔ Studio) và `REVALIDATE_SECRET` (API ↔ Web) phải **trùng nhau** giữa các nơi dùng. Mỗi app có `.env.example`; không bao giờ commit `.env*`.
-
-## Lệnh thường dùng
-
-| Lệnh                                         | Tác dụng                                                                                                      |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `pnpm verify`                                | **Cổng trước khi push**: lint → format → typecheck → test → build → ruff + pytest → e2e. Dừng ở lỗi đầu tiên. |
-| `pnpm verify --skip-e2e`                     | Như trên, bỏ Playwright (cần DB + API + web + studio đang chạy).                                              |
-| `pnpm lint` / `typecheck` / `test` / `build` | Từng bước riêng (qua Turborepo).                                                                              |
-| `pnpm format` / `format:check`               | Prettier.                                                                                                     |
-| `pnpm lint:api` / `test:api`                 | Ruff / pytest của API.                                                                                        |
-| `pnpm test:e2e`                              | Playwright. Máy dev dùng lại server đang chạy và Microsoft Edge có sẵn; CI dùng Chromium.                     |
-
-Tài khoản test cho E2E đọc từ `E2E_EMAIL` / `E2E_PASSWORD` (biến môi trường hoặc `apps/studio/.env.local`).
-Test upload ảnh cần API có `S3_*`; dev dùng `python services/api/scripts/fake_s3.py` (xem `services/api/README.md`).
-
-## Kiến trúc ngắn
+### Kiến trúc
 
 ```
 Trình duyệt ── phuong.ai (web) ── API_URL ──▶ api.phuong.ai (FastAPI) ──▶ Postgres
@@ -65,32 +32,168 @@ Trình duyệt ── phuong.ai (web) ── API_URL ──▶ api.phuong.ai (Fa
       └── studio.phuong.ai (Studio, sau Cloudflare Access) ── Bearer ADMIN_API_TOKEN (chỉ server)
 ```
 
-- Web đọc bài qua API công khai (không bao giờ có bài draft), render ISR theo tag `posts`; API gọi `/api/revalidate` khi publish/unpublish/sửa/xoá nên bài hiện trong vài giây.
-- Studio gọi API **ở server** bằng `ADMIN_API_TOKEN`; trình duyệt chỉ nói chuyện với route handler của Studio (cần phiên + cùng origin).
-- Bài lưu dạng Markdown (`content_md`); trang đọc và preview dùng chung `@phuong/markdown` và `PostArticle` nên giống hệt nhau.
+- Web đọc bài qua API công khai (không bao giờ thấy bài nháp), render ISR; khi publish, huỷ publish, sửa hoặc xoá bài, API gọi `/api/revalidate` nên thay đổi hiện ra trong vài giây.
+- Studio gọi API **ở server** bằng `ADMIN_API_TOKEN`; trình duyệt chỉ nói chuyện với route handler của Studio (cần phiên đăng nhập và cùng origin).
+- Bài lưu dạng Markdown (`content_md`); trang đọc và preview trong Studio dùng chung `@phuong/markdown` nên hiển thị giống hệt nhau.
 
-## Kết quả kiểm tra
+## Công nghệ sử dụng
 
-Chạy ngày 2026-12-17 trên máy dev (Windows 11, Node 25, Edge/Chrome, Postgres 16 trong Docker).
+| Lớp         | Công nghệ                                                                                             |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| Web, Studio | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 3.4 (preset chung `@phuong/ui`)           |
+| Font        | Inter, Space Grotesk, JetBrains Mono (tự host bằng `@fontsource`)                                     |
+| Studio      | Auth.js v5 (email + mật khẩu, GitHub tuỳ chọn), Tiptap 3 + `tiptap-markdown`                          |
+| Markdown    | unified / remark / rehype (`remark-gfm`, `rehype-sanitize`), Shiki                                    |
+| API         | Python 3.12, FastAPI, Pydantic 2, SQLAlchemy 2, Alembic, psycopg 3, APScheduler, boto3                |
+| Dữ liệu     | PostgreSQL 16; ảnh lưu ở kho S3-compatible (Cloudflare R2) qua presigned URL                          |
+| Công cụ     | pnpm workspaces + Turborepo, ESLint, Prettier, Ruff, Docker                                           |
+| Kiểm thử    | Vitest, pytest, Playwright + axe-core                                                                 |
+| CI/CD       | GitHub Actions                                                                                        |
+| Triển khai  | Vercel (web, Studio), Fly.io / Railway / Render (API), Postgres managed, Cloudflare (R2, DNS, Access) |
 
-**`pnpm verify`: 10/10 bước xanh** (lint, format, typecheck, test, build, ruff check, ruff format, pytest, e2e).
+## Cách chạy project
 
-| Hạng mục                   | Kết quả                                                                                                                                             |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vitest                     | 72 test: web 10, studio 55 (gồm 24 tổ hợp roundtrip Markdown), markdown 7                                                                           |
-| pytest (API)               | 56 test trên SQLite; CI chạy lại trên Postgres + kiểm tra migration up/down/up                                                                      |
-| Playwright e2e             | 26 test: đăng nhập, tạo → publish → hiện ở `/blog` → unpublish → biến mất → xoá, hẹn giờ, upload ảnh, a11y, v.v.                                    |
-| axe (WCAG 2 A/AA)          | 0 vi phạm ở web và Studio (trang chủ, `/blog`, bài, `/login`, `/posts`, Editor), **trừ luật `color-contrast` tắt có chủ đích** (giữ màu Figma, D11) |
-| Không tràn ngang           | Web và Studio ở 375 / 768 / 1024 / 1440px                                                                                                           |
-| Lighthouse (desktop, prod) | `/`, `/blog`, `/blog/<slug>`: Performance 99–100, Accessibility 95–96 (chỉ trượt `color-contrast`, D11), Best Practices 100, SEO 100; CLS ≤ 0,025   |
-| Lighthouse (mobile, prod)  | Accessibility 96, Best Practices 100, SEO 100. **Performance dao động 83–96** giữa các lần chạy (TBT), chưa ổn định ≥ 95                            |
-| So với Figma ở 1440px      | Trang chủ, Blog list, Sign in, Posts, Editor khớp bố cục và token; khác biệt đã ghi trong `DECISIONS.md`                                            |
-| Docker                     | `docker compose build api` + `up api`: `/health` OK, `/public/posts` trả dữ liệu, `/admin/*` trả 401 khi thiếu token                                |
-| Bí mật trong bundle client | Không có giá trị bí mật nào trong `.next/static` của web và Studio                                                                                  |
+**Yêu cầu:** Node ≥ 22, pnpm (`npm i -g pnpm`), Docker (cho Postgres), Python 3.12 (khuyến nghị [`uv`](https://docs.astral.sh/uv/)).
 
-Chưa kiểm tra được (cần tài khoản hoặc thứ chưa có): deploy thật lên Vercel / Fly / Cloudflare Access và upload lên bucket R2 thật
-(e2e dùng S3 giả). CI GitHub Actions (web/studio/packages, API với Postgres, e2e) đã chạy xanh trên `main` sau khi đẩy lên GitHub.
+### 1. Cài phụ thuộc và bật Postgres
 
-## Việc cần chủ site
+```bash
+pnpm install
 
-Chỉ còn tài khoản deploy (Vercel, Fly.io/Railway/Render, R2, Cloudflare); xem [`docs/DEPLOY.md`](docs/DEPLOY.md) và cuối [`DECISIONS.md`](DECISIONS.md). Chưa deploy gì.
+# Postgres (cổng 5434 trên máy, tránh đụng Postgres cài sẵn ở 5432/5433)
+docker compose up -d postgres
+```
+
+### 2. API (cổng 8000)
+
+```bash
+cd services/api
+uv venv --python 3.12 && uv pip install -e ".[dev]"   # hoặc: python -m venv .venv && pip install -e ".[dev]"
+cp .env.example .env                                   # điền ADMIN_API_TOKEN, REVALIDATE_SECRET
+.venv/Scripts/python -m alembic upgrade head           # Linux/macOS: .venv/bin/python
+.venv/Scripts/python -m app.seed                       # bài mẫu (tuỳ chọn; xoá bằng: -m app.seed --remove)
+.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
+```
+
+Tài liệu OpenAPI: http://localhost:8000/docs
+
+### 3. Web và Studio (cổng 3000 và 3001)
+
+Mở terminal khác, ở thư mục gốc repo:
+
+```bash
+cp apps/web/.env.example apps/web/.env.local
+cp apps/studio/.env.example apps/studio/.env.local
+pnpm --filter studio hash-password "mật-khẩu-12-ký-tự-trở-lên"   # dán dòng in ra vào apps/studio/.env.local
+
+pnpm dev          # web http://localhost:3000, Studio http://localhost:3001
+```
+
+Trong `apps/studio/.env.local` đặt `ALLOWED_EMAILS` là email của bạn và `AUTH_SECRET` (`openssl rand -base64 32`).
+`ADMIN_API_TOKEN` (API ↔ Studio) và `REVALIDATE_SECRET` (API ↔ Web) phải **giống nhau** ở mọi nơi dùng. Không commit file `.env*` (trừ `.env.example`).
+
+### Upload ảnh khi chạy local
+
+API cần các biến `S3_*`. Không có bucket thật thì chạy kho S3 giả (chỉ dùng cho dev) rồi dùng các giá trị `S3_*` trong `services/api/.env.example`:
+
+```bash
+python services/api/scripts/fake_s3.py     # cổng 9100
+```
+
+### Lệnh thường dùng
+
+| Lệnh                               | Tác dụng                                                                                            |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                         | Chạy web và Studio ở chế độ dev                                                                     |
+| `pnpm build`                       | Build web và Studio                                                                                 |
+| `pnpm lint` / `typecheck` / `test` | ESLint / TypeScript / Vitest (qua Turborepo)                                                        |
+| `pnpm format` / `format:check`     | Prettier                                                                                            |
+| `pnpm lint:api` / `test:api`       | Ruff / pytest của API                                                                               |
+| `pnpm test:e2e`                    | Playwright (cần Postgres, API, web, Studio đang chạy; thêm `E2E_EMAIL`, `E2E_PASSWORD`)             |
+| `pnpm verify`                      | Chạy toàn bộ: lint → format → typecheck → test → build → ruff + pytest → e2e (tắt dev server trước) |
+
+## Cách deploy
+
+Mỗi thành phần deploy riêng. Bản đầy đủ (kèm Cloudflare Access, backup, checklist) nằm ở [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+| Thành phần       | Domain             | Nơi chạy                                         | Thư mục        |
+| ---------------- | ------------------ | ------------------------------------------------ | -------------- |
+| Portfolio + Blog | `phuong.ai`        | Vercel (project 1)                               | `apps/web`     |
+| Studio           | `studio.phuong.ai` | Vercel (project 2) + Cloudflare Access           | `apps/studio`  |
+| API              | `api.phuong.ai`    | Fly.io / Railway / Render                        | `services/api` |
+| Database         | —                  | Postgres managed (Neon, Supabase, Fly Postgres…) | —              |
+| Ảnh              | `cdn.phuong.ai`    | Cloudflare R2 (hoặc S3-compatible)               | —              |
+
+**Thứ tự:** Postgres → API (kèm migration) → bucket ảnh → Web → Studio → DNS + Cloudflare Access → backup.
+
+Tạo secret ngẫu nhiên, mỗi cái một giá trị riêng:
+
+```bash
+openssl rand -hex 32      # ADMIN_API_TOKEN, REVALIDATE_SECRET, VIEW_SALT
+openssl rand -base64 32   # AUTH_SECRET
+```
+
+### API (ví dụ Fly.io, đã có `services/api/fly.toml`)
+
+```bash
+cd services/api
+fly launch --no-deploy --copy-config
+fly secrets set \
+  DATABASE_URL='postgresql+psycopg://USER:PASS@HOST:5432/DB?sslmode=require' \
+  ADMIN_API_TOKEN='...' REVALIDATE_SECRET='...' VIEW_SALT='...' \
+  S3_ENDPOINT='https://<account>.r2.cloudflarestorage.com' S3_BUCKET='...' \
+  S3_ACCESS_KEY='...' S3_SECRET_KEY='...' S3_PUBLIC_BASE_URL='https://cdn.phuong.ai'
+fly deploy
+fly certs add api.phuong.ai
+```
+
+- Migration (`alembic upgrade head`) chạy qua `release_command` trước khi bản mới nhận lưu lượng. Railway/Render dùng `Dockerfile` có sẵn, nó tự chạy migration khi khởi động.
+- Chỉ **một** instance đặt `RUN_SCHEDULER=true` (job publish bài đã lên lịch).
+- `TRUST_PROXY=true` chỉ khi API đứng sau proxy đáng tin (Fly, Cloudflare).
+- Kiểm tra: `curl https://api.phuong.ai/health` trả `{"status":"ok"}`; `curl https://api.phuong.ai/admin/posts` phải trả **401**.
+
+### Bucket ảnh (Cloudflare R2)
+
+Tạo bucket, gắn domain `cdn.phuong.ai`, tạo API token (Object Read & Write) và bật CORS để trình duyệt PUT ảnh từ Studio:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://studio.phuong.ai"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["Content-Type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+### Web (Vercel, Root Directory = `apps/web`)
+
+Bật "Include source files outside of the Root Directory" để dùng `packages/*`.
+
+| Biến                   | Giá trị                 |
+| ---------------------- | ----------------------- |
+| `API_URL`              | `https://api.phuong.ai` |
+| `NEXT_PUBLIC_API_URL`  | `https://api.phuong.ai` |
+| `NEXT_PUBLIC_SITE_URL` | `https://phuong.ai`     |
+| `REVALIDATE_SECRET`    | cùng giá trị với API    |
+
+File CV nằm ở `apps/web/public/LyNhatPhuong-CV.pdf`.
+
+### Studio (Vercel, Root Directory = `apps/studio`)
+
+| Biến                    | Giá trị                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------- |
+| `API_URL`               | `https://api.phuong.ai`                                                                |
+| `ADMIN_API_TOKEN`       | cùng giá trị với API (**không** đặt tiền tố `NEXT_PUBLIC_`)                            |
+| `AUTH_SECRET`           | `openssl rand -base64 32`                                                              |
+| `ALLOWED_EMAILS`        | email của bạn                                                                          |
+| `OWNER_PASSWORD_HASH`   | `pnpm --filter studio hash-password "..."` (bỏ dấu `\` trước `$` khi nhập trên Vercel) |
+| `AUTH_GITHUB_ID/SECRET` | tuỳ chọn; callback `https://studio.phuong.ai/api/auth/callback/github`                 |
+| `NEXT_PUBLIC_WEB_URL`   | `https://phuong.ai`                                                                    |
+
+### Cloudflare Access và backup
+
+- Đặt **Cloudflare Access** (Zero Trust → Applications → Self-hosted) trước `studio.phuong.ai`, policy Allow theo email của bạn, để người lạ bị chặn trước cả trang đăng nhập.
+- Bật backup tự động của nhà cung cấp Postgres; có thêm `scripts/backup-db.sh` (pg_dump → gzip → tuỳ chọn tải lên bucket) để sao lưu độc lập.
+- Vercel tự deploy khi `main` đổi. Workflow `.github/workflows/ci.yml` chạy lint, test, build, pytest (Postgres thật) và e2e cho mọi push và Pull Request.
