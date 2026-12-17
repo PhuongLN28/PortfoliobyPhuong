@@ -1,0 +1,4 @@
+# Luôn dùng LF trong working tree (Prettier và CI đều chuẩn LF), kể cả trên Windows với core.autocrlf=true.
+* text=auto eol=lf
+*.pdf binary
+*.png binary

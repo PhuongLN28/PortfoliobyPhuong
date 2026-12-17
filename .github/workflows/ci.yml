@@ -35,7 +35,15 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm build
+      - name: Build
+        # next/font/google tải font lúc build và đôi khi Google Fonts trả dữ liệu lỗi (flake mạng,
+        # lỗi "Cannot read properties of null"), nên thử lại tối đa 3 lần. Lỗi thật vẫn làm job đỏ.
+        run: |
+          for attempt in 1 2 3; do
+            pnpm build && exit 0
+            echo "build failed (attempt $attempt/3)"; sleep 10
+          done
+          exit 1
 
   api:
     name: API (ruff, migrations, pytest)
@@ -127,7 +135,15 @@ jobs:
             echo "E2E_PASSWORD=$E2E_PASSWORD"
             echo "OWNER_PASSWORD_HASH=$OWNER_PASSWORD_HASH"
           } >> "$GITHUB_ENV"
-      - run: pnpm build
+      - name: Build
+        # next/font/google tải font lúc build và đôi khi Google Fonts trả dữ liệu lỗi (flake mạng,
+        # lỗi "Cannot read properties of null"), nên thử lại tối đa 3 lần. Lỗi thật vẫn làm job đỏ.
+        run: |
+          for attempt in 1 2 3; do
+            pnpm build && exit 0
+            echo "build failed (attempt $attempt/3)"; sleep 10
+          done
+          exit 1
       - run: alembic upgrade head
         working-directory: services/api
       - run: pnpm exec playwright install --with-deps chromium
