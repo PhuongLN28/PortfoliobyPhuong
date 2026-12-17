@@ -89,7 +89,7 @@ Chạy ngày 2026-12-17 trên máy dev (Windows 11, Node 25, Edge/Chrome, Postgr
 | Bí mật trong bundle client | Không có giá trị bí mật nào trong `.next/static` của web và Studio                                                                                  |
 
 Chưa kiểm tra được (cần tài khoản hoặc thứ chưa có): deploy thật lên Vercel / Fly / Cloudflare Access và upload lên bucket R2 thật
-(e2e dùng S3 giả). Chưa có `.git`: CI GitHub Actions mới được viết và kiểm cú pháp, chưa chạy trên GitHub.
+(e2e dùng S3 giả). CI GitHub Actions (web/studio/packages, API với Postgres, e2e) đã chạy xanh trên `main` sau khi đẩy lên GitHub.
 
 ## Việc cần chủ site
 
