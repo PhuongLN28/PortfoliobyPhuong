@@ -1,0 +1,14 @@
+# Không định dạng lại: file của chủ site, file sinh tự động, build output, Python.
+PLAN.md
+pnpm-lock.yaml
+node_modules
+.next
+.turbo
+dist
+coverage
+test-results
+playwright-report
+services/api
+apps/web/public
+*.tsbuildinfo
+next-env.d.ts

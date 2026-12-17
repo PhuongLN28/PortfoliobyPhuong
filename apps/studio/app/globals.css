@@ -1,0 +1,119 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: #fafaf7;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  :focus-visible {
+    outline: 2px solid #0d9488;
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+}
+
+/* Vùng soạn thảo Tiptap: dùng typography .prose-post (preset) + vài chỗ riêng của editor. */
+@layer components {
+  .studio-editor:focus-visible {
+    outline: none;
+  }
+  /* Placeholder của dòng trống (extension Placeholder). */
+  .studio-editor p.is-empty::before,
+  .studio-editor h1.is-empty::before,
+  .studio-editor h2.is-empty::before,
+  .studio-editor h3.is-empty::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    color: #99a6b2;
+  }
+  .studio-editor img {
+    display: block;
+    margin-inline: auto;
+  }
+  .studio-editor img.ProseMirror-selectednode,
+  .studio-editor hr.ProseMirror-selectednode {
+    outline: 2px solid #0d9488;
+    outline-offset: 3px;
+  }
+  /* Code block: nền tối + nhãn ngôn ngữ ở góc trên trái (giống Figma). */
+  .studio-editor pre {
+    position: relative;
+    background: #121822;
+    color: #e6edf3;
+    border-radius: 14px;
+    padding: 46px 22px 20px;
+    margin-top: 28px;
+    margin-bottom: 28px;
+  }
+  .studio-editor pre::before {
+    content: attr(data-language);
+    position: absolute;
+    top: 20px;
+    left: 22px;
+    font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+    font-size: 12px;
+    line-height: 16px;
+    color: #99a6b2;
+  }
+  /* Tô màu cú pháp (lowlight → class hljs-*), cùng bảng màu với theme Shiki ở trang đọc bài. */
+  .studio-editor .hljs-keyword,
+  .studio-editor .hljs-selector-tag,
+  .studio-editor .hljs-literal,
+  .studio-editor .hljs-doctag {
+    color: #c4b5fd;
+  }
+  .studio-editor .hljs-string,
+  .studio-editor .hljs-regexp,
+  .studio-editor .hljs-template-variable,
+  .studio-editor .hljs-addition {
+    color: #5eead4;
+  }
+  .studio-editor .hljs-comment,
+  .studio-editor .hljs-quote,
+  .studio-editor .hljs-meta {
+    color: #8b949e;
+    font-style: italic;
+  }
+  .studio-editor .hljs-number,
+  .studio-editor .hljs-symbol,
+  .studio-editor .hljs-bullet {
+    color: #fbbf24;
+  }
+  .studio-editor .hljs-title,
+  .studio-editor .hljs-section,
+  .studio-editor .hljs-built_in {
+    color: #93c5fd;
+  }
+  .studio-editor .hljs-type,
+  .studio-editor .hljs-class .hljs-title {
+    color: #f9a8d4;
+  }
+  .studio-editor .hljs-deletion {
+    color: #fca5a5;
+  }
+}
+
+@layer utilities {
+  /* Con trỏ ▍ nhấp nháy ở terminal card. Tắt khi người dùng yêu cầu giảm chuyển động. */
+  .cursor-blink {
+    animation: cursor-blink 1.1s steps(1) infinite;
+  }
+  @keyframes cursor-blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cursor-blink {
+      animation: none;
+    }
+  }
+}

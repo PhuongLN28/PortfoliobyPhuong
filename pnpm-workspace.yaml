@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+overrides:
+  # tiptap-markdown 0.9.0 mất ký hiệu mở **/* ở heading và blockquote với prosemirror-markdown >= 1.14 (xem DECISIONS.md)
+  prosemirror-markdown: 1.13.9
