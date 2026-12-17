@@ -1,0 +1,35 @@
+# Môi trường dev: Postgres + API. Web (3000) và Studio (3001) chạy bằng `pnpm dev`.
+# Cổng Postgres ngoài máy là 5434 để không đụng Postgres cài sẵn trên máy.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: phuong
+      POSTGRES_PASSWORD: phuong
+      POSTGRES_DB: phuong
+    ports:
+      - '5434:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U phuong -d phuong']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./services/api
+    environment:
+      DATABASE_URL: postgresql+psycopg://phuong:phuong@postgres:5432/phuong
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-dev-admin-token-change-me}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-dev-revalidate-secret}
+      WEB_REVALIDATE_URL: http://host.docker.internal:3000/api/revalidate
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3001
+    ports:
+      - '8000:8000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
