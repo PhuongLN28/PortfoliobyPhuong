@@ -1,0 +1,142 @@
+# Chạy đúng các bước của `pnpm verify` (PLAN §9): lint, typecheck, test, build, API (ruff + pytest), e2e.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Giá trị build-time cho NEXT_PUBLIC_* (được nhúng vào bundle). Không phải secret.
+  NEXT_PUBLIC_API_URL: http://localhost:8000
+  NEXT_PUBLIC_SITE_URL: http://localhost:3000
+  NEXT_PUBLIC_WEB_URL: http://localhost:3000
+
+jobs:
+  web:
+    name: Web, Studio, packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # lấy phiên bản từ "packageManager" trong package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  api:
+    name: API (ruff, migrations, pytest)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: phuong
+          POSTGRES_PASSWORD: phuong
+          POSTGRES_DB: phuong_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U phuong" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: services/api
+    env:
+      DATABASE_URL: postgresql+psycopg://phuong:phuong@localhost:5432/phuong_test
+      TEST_DATABASE_URL: postgresql+psycopg://phuong:phuong@localhost:5432/phuong_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/api/pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      # Migration phải chạy được cả lên lẫn xuống (rollback) trên Postgres thật.
+      - run: alembic upgrade head && alembic downgrade base && alembic upgrade head
+      - run: pytest
+
+  e2e:
+    name: E2E (Playwright)
+    needs: [web, api]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: phuong
+          POSTGRES_PASSWORD: phuong
+          POSTGRES_DB: phuong
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U phuong" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Mọi giá trị dưới đây chỉ tồn tại trong job này và được sinh ngẫu nhiên; không dùng secret của repo.
+      CI: 'true'
+      DATABASE_URL: postgresql+psycopg://phuong:phuong@localhost:5432/phuong
+      API_URL: http://localhost:8000
+      WEB_REVALIDATE_URL: http://localhost:3000/api/revalidate
+      S3_ENDPOINT: http://localhost:9100
+      S3_BUCKET: media
+      S3_ACCESS_KEY: ci
+      S3_SECRET_KEY: ci-secret
+      S3_PUBLIC_BASE_URL: http://localhost:9100/media
+      E2E_FAKE_S3: '1'
+      ALLOWED_EMAILS: e2e@phuong.test
+      E2E_EMAIL: e2e@phuong.test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/api/pyproject.toml
+      - run: pnpm install --frozen-lockfile
+      - run: pip install -e "services/api[dev]"
+      - name: Sinh secret và tài khoản test cho job này
+        run: |
+          ADMIN_API_TOKEN="$(openssl rand -hex 32)"
+          REVALIDATE_SECRET="$(openssl rand -hex 32)"
+          AUTH_SECRET="$(openssl rand -base64 32)"
+          E2E_PASSWORD="$(openssl rand -hex 16)"
+          OWNER_PASSWORD_HASH="$(cd apps/studio && P="$E2E_PASSWORD" node --input-type=module -e "import b from 'bcryptjs'; console.log(await b.hash(process.env.P, 10))")"
+          for v in "$ADMIN_API_TOKEN" "$REVALIDATE_SECRET" "$AUTH_SECRET" "$E2E_PASSWORD" "$OWNER_PASSWORD_HASH"; do echo "::add-mask::$v"; done
+          {
+            echo "ADMIN_API_TOKEN=$ADMIN_API_TOKEN"
+            echo "REVALIDATE_SECRET=$REVALIDATE_SECRET"
+            echo "AUTH_SECRET=$AUTH_SECRET"
+            echo "E2E_PASSWORD=$E2E_PASSWORD"
+            echo "OWNER_PASSWORD_HASH=$OWNER_PASSWORD_HASH"
+          } >> "$GITHUB_ENV"
+      - run: pnpm build
+      - run: alembic upgrade head
+        working-directory: services/api
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
