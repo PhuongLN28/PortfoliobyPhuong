@@ -1,0 +1,44 @@
+/* Font tự host (không còn tải từ Google Fonts lúc build, xem DECISIONS P24/D14).
+   Cùng họ, cùng weight như bản next/font/google cũ: Inter 400/500/600, Space Grotesk 500/700, JetBrains Mono 400/500.
+   File `<weight>.css` của fontsource khai báo mỗi subset một @font-face kèm unicode-range, nên trình duyệt chỉ tải
+   subset cần dùng (latin; thêm latin-ext/vietnamese khi trang có ký tự đó). Không dùng `<subset>-<weight>.css`
+   vì các file đó không có unicode-range và sẽ tải hết mọi subset. */
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+
+/* Font dự phòng có số đo khớp font chính (cùng số next/font từng sinh ra) để chữ không nhảy khi font tải xong. */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial');
+  ascent-override: 90.44%;
+  descent-override: 22.52%;
+  line-gap-override: 0%;
+  size-adjust: 107.12%;
+}
+@font-face {
+  font-family: 'Space Grotesk Fallback';
+  src: local('Arial');
+  ascent-override: 89.71%;
+  descent-override: 26.62%;
+  line-gap-override: 0%;
+  size-adjust: 109.69%;
+}
+@font-face {
+  font-family: 'JetBrains Mono Fallback';
+  src: local('Arial');
+  ascent-override: 75.79%;
+  descent-override: 22.29%;
+  line-gap-override: 0%;
+  size-adjust: 134.59%;
+}
+
+:root {
+  --font-inter: 'Inter', 'Inter Fallback';
+  --font-space-grotesk: 'Space Grotesk', 'Space Grotesk Fallback';
+  --font-jetbrains-mono: 'JetBrains Mono', 'JetBrains Mono Fallback';
+}
